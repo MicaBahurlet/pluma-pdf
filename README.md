@@ -44,3 +44,9 @@ Las pruebas generan PDF reproducibles: un documento ilustrado, un escaneo con ca
 ```
 
 El script compila para `arm64`, incluye el ícono y el bundle de recursos, firma la app de forma ad hoc y crea `dist/Pluma-0.1.0-arm64.dmg` con un acceso a `/Applications`. Se pueden indicar `VERSION` (formato `X.Y.Z`), `BUILD_NUMBER`, `ICON_PATH` y `OUTPUT_DIR` por entorno. Las rutas relativas parten de la raíz del repo. La firma ad hoc no equivale a firma Developer ID ni notarización.
+
+## Versiones y distribución
+
+GitHub Actions ejecuta las pruebas en cada PR. Al subir un tag `vX.Y.Z` desde `main`, también ejecuta las pruebas, construye el DMG con esa versión y entrega el DMG y su SHA-256 como artefacto de CI y en una prerelease **privada**. Si ya hay una release para el tag, el workflow no reemplaza los archivos: comprobar si quedó como borrador antes de reintentar.
+
+La beta pública se publica por separado y manualmente en `MicaBahurlet/mac-app-downloads`, sin credenciales de ese repositorio en CI. Verificar el artefacto del tag, copiarlo como `Pluma-X.Y.Z.dmg` y recalcular el checksum con ese nombre. Bajo el tag público `pluma-vX.Y.Z`, publicar una sola prerelease inmutable con ese DMG, su checksum y las notas de versión; si ya existe, verificarla sin sobrescribirla.
