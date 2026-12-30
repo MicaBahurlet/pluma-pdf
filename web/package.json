@@ -1,0 +1,26 @@
+{
+  "name": "pluma-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Pluma PDF compressor for the browser",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "test": "node --test test/compress.test.mjs test/zip.test.mjs && node scripts/build.mjs && node --test test/browser.test.mjs test/browsers.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "buffer": "6.0.3",
+    "jpeg-js": "0.4.4",
+    "pako": "2.1.0",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "4.10.38"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.55.1"
+  }
+}

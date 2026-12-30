@@ -1,0 +1,142 @@
+:root {
+  color-scheme: light dark;
+  --bg1: #fff4e8;
+  --bg2: #fffbf7;
+  --ink: #1d1819;
+  --muted: #6d5c58;
+  --accent: #9f3c35;
+  --card: rgba(29, 24, 25, 0.045);
+  --line: rgba(29, 24, 25, 0.1);
+  --button: #1d1819;
+  --button-ink: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg1: #31201f;
+    --bg2: #211819;
+    --ink: #fff6f1;
+    --muted: #d7c2bb;
+    --accent: #ffae95;
+    --card: rgba(255, 246, 241, 0.06);
+    --line: rgba(255, 246, 241, 0.12);
+    --button: #ffe6d8;
+    --button-ink: #2a1c1c;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; overflow-x: hidden; }
+body {
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: linear-gradient(160deg, var(--bg1), var(--bg2));
+}
+body.dropping::after {
+  content: "";
+  position: fixed;
+  inset: 8px;
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  pointer-events: none;
+}
+.app {
+  width: min(584px, 100%);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 20px 12px;
+  display: flex;
+  flex-direction: column;
+}
+.header, .footer, .header-actions, .footer-links, .batch-actions, .level-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.header, .footer { justify-content: space-between; }
+.header { padding: 18px 0 8px; }
+.brand { display: flex; align-items: center; gap: 8px; font-family: Palatino, "Iowan Old Style", serif; font-size: 20px; }
+.category { color: var(--accent); font: 600 10px/1 ui-monospace, monospace; letter-spacing: 0.17em; }
+main { flex: 1; display: flex; flex-direction: column; }
+.welcome, .batch { text-align: center; }
+.welcome { margin: auto 0; }
+.mark { margin-bottom: 8px; }
+h1 { font-family: Palatino, "Iowan Old Style", serif; font-weight: 400; font-size: clamp(32px, 8vw, 45px); letter-spacing: -0.04em; margin: 8px 0; }
+h2 { font-family: Palatino, "Iowan Old Style", serif; font-weight: 500; }
+.hint, .summary, .result p, .footer p { color: var(--muted); }
+.primary, .secondary, .level-row button, .text-button {
+  font: inherit;
+  cursor: pointer;
+}
+.primary {
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 23px;
+  background: var(--button);
+  color: var(--button-ink);
+  font-weight: 650;
+}
+.secondary, .level-row button, .text-button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+.levels { margin: 18px 0 8px; text-align: center; }
+.level-row {
+  justify-content: center;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+}
+.level-row button { border-radius: 999px; padding: 8px 13px; color: var(--muted); }
+.level-row button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 650; }
+.results { display: grid; gap: 8px; margin: 12px 0; text-align: left; }
+.result {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 11px;
+  background: var(--card);
+}
+.result h3 { margin: 0 0 4px; font-size: 13px; overflow-wrap: anywhere; }
+.result p { margin: 0; font-variant-numeric: tabular-nums; }
+.batch-actions { justify-content: center; flex-wrap: wrap; }
+progress { width: 100%; accent-color: var(--accent); }
+.footer { border-top: 1px solid var(--line); padding: 14px 0; gap: 12px; flex-wrap: wrap; }
+.footer a { color: var(--accent); }
+dialog {
+  width: min(420px, calc(100% - 32px));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg2);
+  color: var(--ink);
+  padding: 20px;
+}
+dialog::backdrop { background: rgba(20, 12, 12, 0.45); }
+.skip, .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.skip:focus {
+  clip: auto;
+  width: auto;
+  height: auto;
+  padding: 8px;
+  background: var(--bg2);
+}
+button:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 520px) {
+  .header, .footer, .footer-links { align-items: flex-start; flex-direction: column; }
+  .result { flex-direction: column; }
+}
