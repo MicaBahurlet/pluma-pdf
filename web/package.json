@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "preview": "node scripts/preview.mjs",
-    "test": "node --test test/compress.test.mjs test/zip.test.mjs && node scripts/build.mjs && node --test test/browser.test.mjs"
+    "test": "node --test test/compress.test.mjs test/zip.test.mjs && node scripts/build.mjs && node --test test/browser.test.mjs test/browsers.test.mjs"
   },
   "engines": {
     "node": ">=20"
