@@ -59,7 +59,12 @@ export async function compressPdf(bytes, levelId, options = {}) {
   const before = await snapshot(document, input, options);
   throwIfCancelled(options.signal);
 
-  const placements = collectPlacements(document);
+  let placements = new Map();
+  try {
+    placements = collectPlacements(document);
+  } catch {
+    placements = new Map();
+  }
   let changed = 0;
   for (const [ref, object] of document.context.enumerateIndirectObjects()) {
     throwIfCancelled(options.signal);
@@ -148,20 +153,24 @@ function recompressImage(document, stream, placement, level) {
   const width = numberOf(dict, "Width");
   const height = numberOf(dict, "Height");
   const bits = numberOf(dict, "BitsPerComponent") ?? 8;
-  if (!width || !height || bits !== 8) return false;
+  if (!width || !height || ![1, 2, 4, 8, 16].includes(bits)) return false;
   if (width * height > 40_000_000) return false;
 
   const filters = filterNames(dict);
   const color = colorKind(document, dict);
   if (!color) return false;
+  if (color.kind === "indexed") {
+    return recompressIndexed(document, stream, width, height, bits, filters);
+  }
 
   let rgba;
   try {
-    rgba = decodeImage(stream, filters, color, width, height);
+    rgba = decodeImage(stream, filters, color, width, height, bits);
   } catch {
     return false;
   }
   if (!rgba) return false;
+  applyDecode(rgba, dict, color);
 
   const target = targetSize(width, height, placement, level);
   const pixels = target.width === width && target.height === height
@@ -187,24 +196,56 @@ function recompressImage(document, stream, placement, level) {
   dict.set(PDFName.of("Width"), document.context.obj(target.width));
   dict.set(PDFName.of("Height"), document.context.obj(target.height));
   dict.set(PDFName.of("BitsPerComponent"), document.context.obj(8));
-  dict.set(PDFName.of("ColorSpace"), PDFName.of("DeviceRGB"));
+  dict.set(PDFName.of("ColorSpace"), color.icc && color.kind === "rgb" ? color.space : PDFName.of("DeviceRGB"));
   dict.delete(PDFName.of("DecodeParms"));
   dict.delete(PDFName.of("Decode"));
   return true;
 }
 
-function decodeImage(stream, filters, color, width, height) {
+function recompressIndexed(document, stream, width, height, bits, filters) {
+  if (bits === 16) return false;
+  if (filters.some((filter) => filter !== "FlateDecode" && filter !== "LZWDecode" && filter !== "ASCII85Decode" && filter !== "ASCIIHexDecode" && filter !== "RunLengthDecode")) {
+    return false;
+  }
+  let indices;
+  try {
+    const decoded = filters.length ? decodePDFRawStream(stream).decode() : stream.contents;
+    const raw = bits === 8 && filters.length ? undoPredictor(decoded, stream.dict, width, 1) : decoded;
+    indices = unpackIndices(raw, width, height, bits);
+  } catch {
+    return false;
+  }
+  if (!indices) return false;
+  const packed = packIndices(indices, width, height, bits);
+  const deflated = pako.deflate(packed);
+  if (!deflated.length || deflated.length >= stream.contents.length) return false;
+  stream.contents = deflated;
+  const dict = stream.dict;
+  dict.set(PDFName.of("Length"), document.context.obj(deflated.length));
+  dict.set(PDFName.of("Filter"), PDFName.of("FlateDecode"));
+  dict.set(PDFName.of("Width"), document.context.obj(width));
+  dict.set(PDFName.of("Height"), document.context.obj(height));
+  dict.set(PDFName.of("BitsPerComponent"), document.context.obj(bits));
+  dict.delete(PDFName.of("DecodeParms"));
+  return true;
+}
+
+function decodeImage(stream, filters, color, width, height, bits) {
   if (filters.length === 1 && filters[0] === "DCTDecode") {
-    if (color.kind === "cmyk") return null;
-    const decoded = jpeg.decode(stream.contents, { useTArray: true, formatAsRGBA: true, tolerantDecoding: false });
+    if (bits !== 8 || color.kind === "cmyk") return null;
+    const decoded = jpeg.decode(stream.contents, { useTArray: true, formatAsRGBA: true, tolerantDecoding: true });
     if (decoded.width !== width || decoded.height !== height) return null;
     return decoded.data;
   }
   if (filters.some((filter) => filter !== "FlateDecode" && filter !== "LZWDecode" && filter !== "ASCII85Decode" && filter !== "ASCIIHexDecode" && filter !== "RunLengthDecode")) {
     return null;
   }
-  const raw = undoPredictor(decodePDFRawStream(stream).decode(), stream.dict, width, color.kind === "gray" ? 1 : 3);
-  return samplesToRgba(raw, color, width, height);
+  const components = color.components;
+  const decoded = filters.length ? decodePDFRawStream(stream).decode() : stream.contents;
+  const raw = bits === 8 && filters.length
+    ? undoPredictor(decoded, stream.dict, width, components)
+    : decoded;
+  return samplesToRgba(raw, color, width, height, bits);
 }
 
 function undoPredictor(data, dict, width, colors) {
@@ -261,31 +302,155 @@ function paeth(left, up, upLeft) {
   return upLeft;
 }
 
-function samplesToRgba(raw, color, width, height) {
+function samplesToRgba(raw, color, width, height, bits) {
   const pixels = width * height;
   const rgba = new Uint8Array(pixels * 4);
+  const samples = unpackSamples(raw, width, height, color.components, bits);
+  if (!samples) return null;
+  if (color.kind === "indexed") {
+    for (let i = 0, p = 0; i < pixels; i += 1, p += 4) {
+      const index = samples[i] * color.baseComponents;
+      if (index + color.baseComponents > color.palette.length) return null;
+      if (color.base === "gray") {
+        rgba[p] = color.palette[index];
+        rgba[p + 1] = color.palette[index];
+        rgba[p + 2] = color.palette[index];
+      } else if (color.base === "rgb") {
+        rgba[p] = color.palette[index];
+        rgba[p + 1] = color.palette[index + 1];
+        rgba[p + 2] = color.palette[index + 2];
+      } else return null;
+      rgba[p + 3] = 255;
+    }
+    return rgba;
+  }
   if (color.kind === "rgb") {
-    if (raw.length < pixels * 3) return null;
     for (let i = 0, p = 0; i < pixels; i += 1, p += 4) {
       const s = i * 3;
-      rgba[p] = raw[s];
-      rgba[p + 1] = raw[s + 1];
-      rgba[p + 2] = raw[s + 2];
+      rgba[p] = samples[s];
+      rgba[p + 1] = samples[s + 1];
+      rgba[p + 2] = samples[s + 2];
       rgba[p + 3] = 255;
     }
     return rgba;
   }
   if (color.kind === "gray") {
-    if (raw.length < pixels) return null;
     for (let i = 0, p = 0; i < pixels; i += 1, p += 4) {
-      rgba[p] = raw[i];
-      rgba[p + 1] = raw[i];
-      rgba[p + 2] = raw[i];
+      rgba[p] = samples[i];
+      rgba[p + 1] = samples[i];
+      rgba[p + 2] = samples[i];
       rgba[p + 3] = 255;
     }
     return rgba;
   }
+  if (color.kind === "cmyk") return cmykToRgba(samples, width, height, 4);
   return null;
+}
+
+function unpackIndices(raw, width, height, bits) {
+  if (bits === 8) {
+    return raw.length >= width * height ? raw.subarray(0, width * height) : null;
+  }
+  const rowBits = width * bits;
+  const rowBytes = Math.ceil(rowBits / 8);
+  if (raw.length < rowBytes * height) return null;
+  const max = (1 << bits) - 1;
+  const output = new Uint8Array(width * height);
+  let dest = 0;
+  for (let y = 0; y < height; y += 1) {
+    let bitOffset = 0;
+    const row = raw.subarray(y * rowBytes, y * rowBytes + rowBytes);
+    for (let x = 0; x < width; x += 1) {
+      const byte = row[bitOffset >> 3];
+      const shift = 8 - bits - (bitOffset & 7);
+      output[dest] = (byte >> shift) & max;
+      dest += 1;
+      bitOffset += bits;
+    }
+  }
+  return output;
+}
+
+function packIndices(indices, width, height, bits) {
+  if (bits === 8) return indices;
+  const rowBytes = Math.ceil((width * bits) / 8);
+  const output = new Uint8Array(rowBytes * height);
+  for (let y = 0; y < height; y += 1) {
+    let bitOffset = 0;
+    for (let x = 0; x < width; x += 1) {
+      const shift = 8 - bits - (bitOffset & 7);
+      output[y * rowBytes + (bitOffset >> 3)] |= (indices[y * width + x] & ((1 << bits) - 1)) << shift;
+      bitOffset += bits;
+    }
+  }
+  return output;
+}
+
+function unpackSamples(raw, width, height, components, bits) {
+  if (bits === 8) {
+    const needed = width * height * components;
+    return raw.length >= needed ? raw.subarray(0, needed) : null;
+  }
+  if (bits === 16) {
+    const needed = width * height * components * 2;
+    if (raw.length < needed) return null;
+    const output = new Uint8Array(width * height * components);
+    for (let i = 0; i < output.length; i += 1) output[i] = raw[i * 2];
+    return output;
+  }
+  const rowBits = width * components * bits;
+  const rowBytes = Math.ceil(rowBits / 8);
+  if (raw.length < rowBytes * height) return null;
+  const max = (1 << bits) - 1;
+  const output = new Uint8Array(width * height * components);
+  let dest = 0;
+  for (let y = 0; y < height; y += 1) {
+    let bitOffset = 0;
+    const row = raw.subarray(y * rowBytes, y * rowBytes + rowBytes);
+    for (let x = 0; x < width * components; x += 1) {
+      const byte = row[bitOffset >> 3];
+      const shift = 8 - bits - (bitOffset & 7);
+      const value = (byte >> shift) & max;
+      output[dest] = Math.round((value * 255) / max);
+      dest += 1;
+      bitOffset += bits;
+    }
+  }
+  return output;
+}
+
+function cmykToRgba(samples, width, height, components) {
+  const pixels = width * height;
+  if (samples.length < pixels * components) return null;
+  const rgba = new Uint8Array(pixels * 4);
+  for (let i = 0, p = 0; i < pixels; i += 1, p += 4) {
+    const s = i * components;
+    const c = samples[s] / 255;
+    const m = samples[s + 1] / 255;
+    const y = samples[s + 2] / 255;
+    const k = components > 3 ? samples[s + 3] / 255 : 0;
+    rgba[p] = Math.round(255 * (1 - c) * (1 - k));
+    rgba[p + 1] = Math.round(255 * (1 - m) * (1 - k));
+    rgba[p + 2] = Math.round(255 * (1 - y) * (1 - k));
+    rgba[p + 3] = 255;
+  }
+  return rgba;
+}
+
+function applyDecode(rgba, dict, color) {
+  const decode = dict.lookup(PDFName.of("Decode"));
+  if (!(decode instanceof PDFArray) || color.kind === "indexed") return;
+  const channels = color.kind === "gray" ? 1 : 3;
+  if (decode.size() < channels * 2) return;
+  for (let channel = 0; channel < channels; channel += 1) {
+    const min = decode.lookup(channel * 2).asNumber();
+    const max = decode.lookup(channel * 2 + 1).asNumber();
+    if (min === 0 && max === 1) continue;
+    for (let i = channel; i < rgba.length; i += 4) {
+      const value = rgba[i] / 255;
+      rgba[i] = Math.round(255 * (min + value * (max - min)));
+    }
+  }
 }
 
 function rescaleMask(document, maskRef, width, height, targetWidth, targetHeight) {
@@ -400,7 +565,7 @@ function walkResources(document, node, ctm, placements, seen, depth) {
   if (!node || depth > 6) return;
   const resources = resourcesOf(document, node);
   const xobjects = resources?.lookup(PDFName.of("XObject"));
-  const contents = node.Contents?.() || node.get(PDFName.of("Contents"));
+  const contents = contentSource(node);
   const bytes = contentBytes(document, contents);
   if (!bytes || !xobjects) return;
   const draws = imageDraws(bytes);
@@ -595,12 +760,20 @@ function boxOf(box) {
   return { x: box.x, y: box.y, width: box.width, height: box.height };
 }
 
+function contentSource(node) {
+  if (node instanceof PDFRawStream && nameOf(node.dict, "Subtype") === "Form") return node;
+  if (typeof node.Contents === "function") return node.Contents();
+  return node.dict?.lookup?.(PDFName.of("Contents")) || null;
+}
+
 function resourcesOf(document, node) {
   let current = node;
   for (let depth = 0; current && depth < 8; depth += 1) {
-    const resources = current.Resources?.() || current.lookup?.(PDFName.of("Resources"));
+    const resources = current.Resources?.()
+      || current.dict?.lookup?.(PDFName.of("Resources"))
+      || current.lookup?.(PDFName.of("Resources"));
     if (resources) return resources;
-    const parent = current.get?.(PDFName.of("Parent"));
+    const parent = current.get?.(PDFName.of("Parent")) || current.dict?.get?.(PDFName.of("Parent"));
     current = parent ? document.context.lookup(parent) : null;
   }
   return null;
@@ -616,14 +789,22 @@ function colorKind(document, dict) {
   const space = dict.lookup(PDFName.of("ColorSpace"));
   if (!space) return null;
   const label = space.toString();
-  if (label === "/DeviceRGB" || label === "/CalRGB") return { kind: "rgb" };
-  if (label === "/DeviceGray" || label === "/CalGray") return { kind: "gray" };
-  if (label === "/DeviceCMYK") return { kind: "cmyk" };
+  if (label === "/DeviceRGB" || label === "/CalRGB") return { kind: "rgb", components: 3 };
+  if (label === "/DeviceGray" || label === "/CalGray") return { kind: "gray", components: 1 };
+  if (label === "/DeviceCMYK") return null;
   if (space instanceof PDFArray && space.size() >= 2 && space.lookup(0).toString() === "/ICCBased") {
     const profile = document.context.lookup(space.lookup(1));
     const channels = profile?.dict ? numberOf(profile.dict, "N") : null;
-    if (channels === 3) return { kind: "rgb" };
-    if (channels === 1) return { kind: "gray" };
+    if (channels === 3) return { kind: "rgb", components: 3, icc: true, space };
+    if (channels === 1) return { kind: "gray", components: 1, icc: true, space };
+    if (channels === 4) return null;
+  }
+  if (space instanceof PDFArray && space.size() >= 4 && space.lookup(0).toString() === "/Indexed") {
+    const base = colorKind(document, { lookup: () => space.lookup(1) });
+    const lookup = space.lookup(3);
+    const palette = lookup instanceof PDFRawStream ? decodePDFRawStream(lookup).decode() : lookup?.asBytes?.();
+    if (!base || !palette) return null;
+    return { kind: "indexed", components: 1, base: base.kind, baseComponents: base.components, palette };
   }
   return null;
 }
