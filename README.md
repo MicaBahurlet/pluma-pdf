@@ -1,8 +1,24 @@
 # Pluma
 
+[English](README.en.md)
+
 Compresor de PDF nativo para macOS. Pluma procesa los archivos en tu Mac: no necesita conexión ni sube documentos. La interfaz sigue el idioma de la app (español o inglés) y la apariencia del sistema.
 
 Hecho por / Made by [Micaela Bahurlet](https://micaela-bahurlet.vercel.app/).
+
+## Instalar desde código fuente
+
+Pluma 0.1.1 requiere macOS 14 o superior en Apple Silicon, en modo nativo (sin Rosetta), y Swift 6.0 o posterior. Si te faltan las Command Line Tools, instalalas con `xcode-select --install` y comprobá la versión activa con `swift --version`. No hace falta instalar Xcode.
+
+Descargá y descomprimí el código fuente del tag `v0.1.1`, o abrí tu clon ubicado en ese tag. Desde la raíz del código fuente, ejecutá:
+
+```sh
+bash scripts/install-local.sh
+```
+
+Cuando termine, abrí `Pluma.app` desde `~/Applications` (la carpeta de tu usuario). El instalador compila, firma la app localmente con firma ad hoc y verifica la firma antes de instalarla. No abre la app, no necesita `sudo`, no monta un DMG ni modifica Gatekeeper o la cuarentena. La app no tiene firma Developer ID ni está notarizada.
+
+Para elegir otro destino, usá `bash scripts/install-local.sh --destination "/ruta/a/otra carpeta"`; si la ruta es relativa, se interpreta desde donde invocás el script. Se crea la carpeta si no existe. No se permite `/Applications` ni sus subdirectorios, incluso mediante enlaces. Si ya hay algo llamado `Pluma.app` en el destino, incluso un enlace simbólico roto, la instalación falla sin reemplazarlo. Para actualizar, mové manualmente la app o el enlace anterior fuera de esa ruta y volvé a ejecutar el instalador.
 
 ## Uso
 
@@ -26,6 +42,7 @@ La app requiere macOS 14 o superior en Apple Silicon. Para compilar y probar, us
 swift build
 swift run Pluma
 swift test --disable-xctest
+bash scripts/test-install-local.sh
 ```
 
 - `Sources/App`: target `PlumaApp`, producto ejecutable `Pluma`.
@@ -35,6 +52,8 @@ swift test --disable-xctest
 
 Las pruebas generan PDF reproducibles: un documento ilustrado, un escaneo con capa de texto seleccionable, un PDF vectorial mínimo, archivos cifrados y entradas inválidas. También cubren colisiones de nombres, procesamiento concurrente y cancelación parcial de un lote.
 
+Las pruebas del instalador usan solo destinos temporales, incluido un `HOME` de prueba. Verifican el bundle armado, la firma y que no se sobrescriban instalaciones o enlaces existentes.
+
 ## Empaquetado local
 
 `Assets/AppIcon/AppIcon.svg` es el original editable. El PNG exportado mide 1024 × 1024 y `AppIcon.icns` incluye las variantes estándar y Retina generadas con `iconutil`.
@@ -43,10 +62,14 @@ Las pruebas generan PDF reproducibles: un documento ilustrado, un escaneo con ca
 ./scripts/build-dmg.sh
 ```
 
-El script compila para `arm64`, incluye el ícono y el bundle de recursos, firma la app de forma ad hoc y crea `dist/Pluma-0.1.0-arm64.dmg` con un acceso a `/Applications`. Se pueden indicar `VERSION` (formato `X.Y.Z`), `BUILD_NUMBER`, `ICON_PATH` y `OUTPUT_DIR` por entorno. Las rutas relativas parten de la raíz del repo. La firma ad hoc no equivale a firma Developer ID ni notarización.
+El script compila para `arm64`, incluye el ícono y el bundle de recursos, firma la app de forma ad hoc y crea `dist/Pluma-0.1.1-arm64.dmg` con un acceso a `/Applications` dentro de la imagen. Se pueden indicar `VERSION` (formato `X.Y.Z`), `BUILD_NUMBER`, `ICON_PATH` y `OUTPUT_DIR` por entorno. Las rutas relativas parten de la raíz del repo.
 
 ## Versiones y distribución
 
-GitHub Actions ejecuta las pruebas en cada PR. Al subir un tag `vX.Y.Z` desde `main`, también ejecuta las pruebas, construye el DMG con esa versión y entrega el DMG y su SHA-256 como artefacto de CI y en una prerelease **privada**. Si ya hay una release para el tag, el workflow no reemplaza los archivos: comprobar si quedó como borrador antes de reintentar.
+GitHub Actions ejecuta las pruebas de Swift y del instalador en PRs, incluidos los de forks, con permisos de solo lectura y sin secretos adicionales. También ejecuta las pruebas para los tags `vX.Y.Z`.
 
-La beta pública se publica por separado y manualmente en `MicaBahurlet/mac-app-downloads`, sin credenciales de ese repositorio en CI. Verificar el artefacto del tag, copiarlo como `Pluma-X.Y.Z.dmg` y recalcular el checksum con ese nombre. Bajo el tag público `pluma-vX.Y.Z`, publicar una sola prerelease inmutable con ese DMG, su checksum y las notas de versión; si ya existe, verificarla sin sobrescribirla.
+Desde 0.1.1, las releases de este repositorio distribuyen únicamente código fuente. `main` está bloqueada: los PR se abren para revisión y no se fusionan. El tag `vX.Y.Z` apunta al commit de la rama de release que pasó las pruebas. GitHub genera los archivos de código fuente; la release no adjunta un DMG. El empaquetador sigue disponible para uso local.
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Micaela Bahurlet.
