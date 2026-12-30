@@ -9,13 +9,13 @@ Node.js 20 o posterior.
 ```sh
 cd web
 npm ci
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm test
 npm run build
 npm run preview
 ```
 
-`npm test` ejecuta las pruebas del motor, arma `dist/` y abre la app en Chromium bajo `/pluma-pdf/`. `npm run preview` sirve esa misma base en `http://127.0.0.1:4173/pluma-pdf/`.
+`npm test` ejecuta las pruebas del motor, arma `dist/` y abre la app en Chromium, WebKit y Firefox, más emulación iPhone y Android, bajo `/pluma-pdf/`. `npm run preview` sirve esa misma base en `http://127.0.0.1:4173/pluma-pdf/`, o en `PORT` si hace falta otro puerto.
 
 ## Compresión
 
@@ -28,5 +28,7 @@ Niveles:
 - Más liviano: 96 ppp, hasta 1440 píxeles, calidad JPEG 0,52.
 
 Los originales no se modifican. Cada resultado se descarga como `nombre-pluma.pdf`.
+
+La web reescribe JPEG RGB/gris, imágenes Flate o sin filtro, escala de grises, ICC RGB, 1/2/4/16 bits y máscaras SMask cuando el resultado es más chico y conserva páginas, geometría, rotación y texto. Las imágenes Indexed se recomprimen sin cambiar la paleta. Los JPEG o Flate CMYK y otros formatos que no puede reinterpretar con fidelidad quedan intactos. En pantallas chicas o con poca memoria, cada archivo se limita a 32 MiB; en el resto, a 80 MiB. El artefacto incluye `LICENSE.txt` y `THIRD_PARTY.txt`.
 
 Hecho por [Micaela Bahurlet](https://micaela-bahurlet.vercel.app/).

@@ -1,4 +1,4 @@
-const CACHE = "pluma-web-v1";
+const CACHE = "pluma-web-v2";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -11,6 +11,8 @@ const PRECACHE = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
+  "./LICENSE.txt",
+  "./THIRD_PARTY.txt",
 ];
 
 self.addEventListener("install", (event) => {

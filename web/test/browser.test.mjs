@@ -98,8 +98,8 @@ test("browser compresses locally, keeps the UI bilingual and works offline", asy
     await page.getByRole("heading", { name: "Batch results" }).waitFor();
     await page.getByRole("button", { name: "Install app" }).click();
     await page.getByRole("heading", { name: "Install Pluma" }).waitFor();
-    await page.getByText("iPhone or iPad: Share → Add to Home Screen.").waitFor();
-    await page.getByText("Safari on macOS: File → Add to Dock.").waitFor();
+    await page.locator("#install-path").waitFor();
+    assert.match(await page.locator("#install-path").textContent(), /Chrome or Edge on desktop|Safari on macOS/);
     await page.getByRole("button", { name: "Close" }).click();
 
     await page.evaluate(() => navigator.serviceWorker.ready);
@@ -109,6 +109,7 @@ test("browser compresses locally, keeps the UI bilingual and works offline", asy
     assert.equal(external.length, 0, external.join("\n"));
   } finally {
     await browser.close();
-    server.close();
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
   }
 });

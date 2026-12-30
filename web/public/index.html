@@ -77,12 +77,7 @@
       <h2 data-i18n="install.title">Instalar Pluma</h2>
       <p data-i18n="install.ready">Este navegador puede instalar Pluma como aplicación.</p>
       <p data-i18n="install.manual">Si no aparece el botón de instalación, usá el camino de tu navegador. Pluma también funciona sin instalarla.</p>
-      <ul>
-        <li data-i18n="install.desktop">Chrome o Edge en escritorio: menú del navegador → Instalar Pluma o Instalar aplicación.</li>
-        <li data-i18n="install.safari">Safari en macOS: Archivo → Añadir al Dock.</li>
-        <li data-i18n="install.ios">iPhone o iPad: Compartir → Añadir a pantalla de inicio.</li>
-        <li data-i18n="install.android">Chrome en Android: menú → Añadir a pantalla principal o Instalar aplicación.</li>
-      </ul>
+      <p id="install-path" data-i18n="install.desktop">Chrome o Edge en escritorio: menú del navegador → Instalar Pluma o Instalar aplicación.</p>
       <p data-i18n="install.offline">Después de la primera carga completa, Pluma puede usarse sin conexión.</p>
       <button type="button" class="secondary" data-close data-i18n="about.close">Cerrar</button>
     </dialog>
@@ -90,6 +85,7 @@
     <dialog id="about-dialog">
       <h2 data-i18n="about.title">Acerca de Pluma</h2>
       <p data-i18n="about.description">Un compresor de PDF que funciona en tu navegador sin subir tus archivos.</p>
+      <p><a href="./LICENSE.txt" data-i18n="about.license">Licencia MIT</a> · <a href="./THIRD_PARTY.txt" data-i18n="about.notices">Avisos de terceros</a></p>
       <p><a href="https://micaela-bahurlet.vercel.app/" rel="noreferrer" data-i18n="credit.author">Hecho por Micaela Bahurlet</a></p>
       <button type="button" class="secondary" data-close data-i18n="about.close">Cerrar</button>
     </dialog>

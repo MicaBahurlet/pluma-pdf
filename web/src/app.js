@@ -49,6 +49,9 @@ function applyLanguage() {
   });
   els.language.textContent = t(state.language, "action.language");
   els.input.setAttribute("aria-label", t(state.language, "file.input"));
+  const path = document.querySelector("#install-path");
+  path.dataset.i18n = installPathKey();
+  path.textContent = t(state.language, installPathKey());
   render();
 }
 
@@ -125,8 +128,9 @@ function detailFor(result) {
     encryptedPDF: "error.encrypted",
     cannotSave: "error.save",
     cannotPreservePages: "error.preserve",
+    tooLarge: "error.tooLarge",
   }[outcome.code] || "error.save";
-  return t(state.language, key);
+  return t(state.language, key, { limit: formatBytes(fileLimit()) });
 }
 
 function savedResults() {
@@ -148,6 +152,11 @@ async function start(fileList) {
   state.worker = new Worker("./compress-worker.js", { type: "module" });
   for (const item of state.files) {
     if (state.cancelling) break;
+    if (item.file.size > fileLimit()) {
+      state.results.push({ name: item.name, outcome: { status: "error", code: "tooLarge" } });
+      render();
+      continue;
+    }
     let bytes;
     try {
       bytes = new Uint8Array(await item.file.arrayBuffer());
@@ -230,6 +239,19 @@ function formatPercent(value) {
 
 function announce(message) {
   els.live.textContent = message;
+}
+
+function fileLimit() {
+  const compact = Math.min(screen.width, screen.height) < 820 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+  return compact ? 32 * 1024 * 1024 : 80 * 1024 * 1024;
+}
+
+function installPathKey() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua)) return "install.ios";
+  if (/Android/.test(ua)) return "install.android";
+  if (/Macintosh|Mac OS X/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox/.test(ua)) return "install.safari";
+  return "install.desktop";
 }
 
 function bindDrop() {

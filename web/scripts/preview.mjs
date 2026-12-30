@@ -14,6 +14,7 @@ const types = {
   ".png": "image/png",
   ".webmanifest": "application/manifest+json",
   ".json": "application/json",
+  ".txt": "text/plain; charset=utf-8",
 };
 
 createServer(async (request, response) => {
