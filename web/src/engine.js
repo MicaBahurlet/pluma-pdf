@@ -162,6 +162,9 @@ function recompressImage(document, stream, placement, level) {
   if (color.kind === "indexed") {
     return recompressIndexed(document, stream, width, height, bits, filters);
   }
+  if (color.kind === "cmyk") {
+    return recompressCmyk(document, stream, placement, level, width, height, bits, filters);
+  }
 
   let rgba;
   try {
@@ -173,6 +176,9 @@ function recompressImage(document, stream, placement, level) {
   applyDecode(rgba, dict, color);
 
   const target = targetSize(width, height, placement, level);
+  if (filters.length === 1 && filters[0] === "DCTDecode" && target.width === width && target.height === height) {
+    return false;
+  }
   const pixels = target.width === width && target.height === height
     ? rgba
     : resizeRgba(rgba, width, height, target.width, target.height);
@@ -200,6 +206,87 @@ function recompressImage(document, stream, placement, level) {
   dict.delete(PDFName.of("DecodeParms"));
   dict.delete(PDFName.of("Decode"));
   return true;
+}
+
+function recompressCmyk(document, stream, placement, level, width, height, bits, filters) {
+  if (bits !== 8) return false;
+  if (dictHasMask(stream.dict)) return false;
+  if (filters.length === 1 && filters[0] === "DCTDecode") return false;
+  if (filters.some((filter) => filter !== "FlateDecode" && filter !== "LZWDecode" && filter !== "ASCII85Decode" && filter !== "ASCIIHexDecode" && filter !== "RunLengthDecode")) {
+    return false;
+  }
+  let samples;
+  try {
+    const decoded = filters.length ? decodePDFRawStream(stream).decode() : stream.contents;
+    samples = bits === 8 && filters.length ? undoPredictor(decoded, stream.dict, width, 4) : decoded;
+  } catch {
+    return false;
+  }
+  if (!samples || samples.length < width * height * 4) return false;
+  samples = applyCmykDecode(samples.subarray(0, width * height * 4), stream.dict);
+  const target = targetSize(width, height, placement, level);
+  if (target.width === width && target.height === height) return false;
+  const resized = resizeCmyk(samples, width, height, target.width, target.height);
+  const deflated = pako.deflate(resized);
+  if (!deflated.length || deflated.length >= stream.contents.length) return false;
+  stream.contents = deflated;
+  const dict = stream.dict;
+  dict.set(PDFName.of("Length"), document.context.obj(deflated.length));
+  dict.set(PDFName.of("Filter"), PDFName.of("FlateDecode"));
+  dict.set(PDFName.of("Width"), document.context.obj(target.width));
+  dict.set(PDFName.of("Height"), document.context.obj(target.height));
+  dict.set(PDFName.of("BitsPerComponent"), document.context.obj(8));
+  dict.set(PDFName.of("ColorSpace"), PDFName.of("DeviceCMYK"));
+  dict.delete(PDFName.of("DecodeParms"));
+  dict.delete(PDFName.of("Decode"));
+  return true;
+}
+
+function dictHasMask(dict) {
+  return Boolean(dict.lookup(PDFName.of("SMask")) || dict.lookup(PDFName.of("Mask")));
+}
+
+function applyCmykDecode(samples, dict) {
+  const decode = dict.lookup(PDFName.of("Decode"));
+  if (!(decode instanceof PDFArray) || decode.size() < 8) return samples;
+  const output = samples.slice();
+  for (let channel = 0; channel < 4; channel += 1) {
+    const min = decode.lookup(channel * 2).asNumber();
+    const max = decode.lookup(channel * 2 + 1).asNumber();
+    if (min === 0 && max === 1) continue;
+    for (let index = channel; index < output.length; index += 4) {
+      const value = output[index] / 255;
+      output[index] = Math.round(255 * (min + value * (max - min)));
+    }
+  }
+  return output;
+}
+
+function resizeCmyk(source, width, height, targetWidth, targetHeight) {
+  const output = new Uint8Array(targetWidth * targetHeight * 4);
+  for (let y = 0; y < targetHeight; y += 1) {
+    const srcY = ((y + 0.5) * height) / targetHeight - 0.5;
+    const y0 = clamp(Math.floor(srcY), 0, height - 1);
+    const y1 = clamp(y0 + 1, 0, height - 1);
+    const fy = srcY - y0;
+    for (let x = 0; x < targetWidth; x += 1) {
+      const srcX = ((x + 0.5) * width) / targetWidth - 0.5;
+      const x0 = clamp(Math.floor(srcX), 0, width - 1);
+      const x1 = clamp(x0 + 1, 0, width - 1);
+      const fx = srcX - x0;
+      const dest = (y * targetWidth + x) * 4;
+      for (let channel = 0; channel < 4; channel += 1) {
+        const p00 = source[(y0 * width + x0) * 4 + channel];
+        const p10 = source[(y0 * width + x1) * 4 + channel];
+        const p01 = source[(y1 * width + x0) * 4 + channel];
+        const p11 = source[(y1 * width + x1) * 4 + channel];
+        const top = p00 + (p10 - p00) * fx;
+        const bottom = p01 + (p11 - p01) * fx;
+        output[dest + channel] = Math.round(top + (bottom - top) * fy);
+      }
+    }
+  }
+  return output;
 }
 
 function recompressIndexed(document, stream, width, height, bits, filters) {
@@ -791,7 +878,7 @@ function colorKind(document, dict) {
   const label = space.toString();
   if (label === "/DeviceRGB" || label === "/CalRGB") return { kind: "rgb", components: 3 };
   if (label === "/DeviceGray" || label === "/CalGray") return { kind: "gray", components: 1 };
-  if (label === "/DeviceCMYK") return null;
+  if (label === "/DeviceCMYK") return { kind: "cmyk", components: 4 };
   if (space instanceof PDFArray && space.size() >= 2 && space.lookup(0).toString() === "/ICCBased") {
     const profile = document.context.lookup(space.lookup(1));
     const channels = profile?.dict ? numberOf(profile.dict, "N") : null;

@@ -29,6 +29,6 @@ Niveles:
 
 Los originales no se modifican. Cada resultado se descarga como `nombre-pluma.pdf`.
 
-La web reescribe JPEG RGB/gris, imágenes Flate o sin filtro, escala de grises, ICC RGB, 1/2/4/16 bits y máscaras SMask cuando el resultado es más chico y conserva páginas, geometría, rotación y texto. Las imágenes Indexed se recomprimen sin cambiar la paleta. Los JPEG o Flate CMYK y otros formatos que no puede reinterpretar con fidelidad quedan intactos. En pantallas chicas o con poca memoria, cada archivo se limita a 32 MiB; en el resto, a 80 MiB. El artefacto incluye `LICENSE.txt` y `THIRD_PARTY.txt`.
+La web reescribe JPEG RGB/gris solo cuando hay que bajar la resolución, e imágenes Flate o sin filtro, escala de grises, ICC RGB, 1/2/4/16 bits y máscaras SMask cuando el resultado es más chico y conserva páginas, geometría, rotación y texto. Las imágenes Indexed se recomprimen sin cambiar la paleta. El CMYK Flate se reduce en el mismo espacio de color cuando supera los ppp del nivel. Los JPEG CMYK y otros formatos que no puede reinterpretar con fidelidad quedan intactos. En teléfonos y tabletas cada archivo se limita a 160 MiB; en escritorio, a 320 MiB. Una ventana angosta de escritorio no usa el tope móvil. El artefacto incluye `LICENSE.txt` y `THIRD_PARTY.txt`.
 
 Hecho por [Micaela Bahurlet](https://micaela-bahurlet.vercel.app/).

@@ -91,7 +91,7 @@ test("compresses an image drawn through a Form XObject", async () => {
     data[i + 3] = 255;
   }
   const image = jpeg.encode({ data, width: 640, height: 480 }, 92).data;
-  const form = "q 400 0 0 280 40 200 cm /Im0 Do Q\n";
+  const form = "q 200 0 0 140 40 200 cm /Im0 Do Q\n";
   const page = "q /Fm0 Do Q\nBT /F1 18 Tf 48 720 Td (Form text) Tj ET\n";
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
@@ -147,7 +147,7 @@ test("recompresses 16-bit gray and keeps Indexed palettes", async () => {
   assert.equal(rewritten.getPageCount(), 1);
 });
 
-test("leaves CMYK images intact", async () => {
+test("leaves CMYK images intact when they do not need downsampling", async () => {
   const input = rawImagePdf({
     width: 80,
     height: 80,
@@ -158,6 +158,45 @@ test("leaves CMYK images intact", async () => {
   const result = await compressPdf(input, "smallest");
   assert.equal(result.kind, "noReduction");
   assert.equal(result.originalBytes, input.length);
+});
+
+test("downsamples oversized CMYK Flate without leaving DeviceCMYK", async () => {
+  const input = rawImagePdf({
+    width: 360,
+    height: 360,
+    bits: 8,
+    colorSpace: "/DeviceCMYK",
+    samples: cmykSamples(360, 360),
+    draw: 72,
+  });
+  const result = await compressPdf(input, "balanced");
+  assert.equal(result.kind, "saved");
+  const text = Buffer.from(result.bytes).toString("latin1");
+  assert.equal(text.includes("/DeviceCMYK"), true);
+  assert.equal(text.includes("/DCTDecode"), false);
+  const rewritten = await PDFDocument.load(result.bytes);
+  assert.equal(rewritten.getPageCount(), 1);
+  assert.ok(result.compressedBytes < input.length);
+});
+
+test("does not recompress a JPEG that is already within the level resolution", async () => {
+  const jpegBytes = noisyJpegBytes();
+  const content = "q 320 0 0 240 0 0 cm /Im0 Do Q\nBT /F1 12 Tf 12 260 Td (Same size) Tj ET\n";
+  const objects = [
+    Buffer.from("<< /Type /Catalog /Pages 2 0 R >>"),
+    Buffer.from("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+    Buffer.from("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 320 280] /Resources << /Font << /F1 6 0 R >> /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>"),
+    Buffer.concat([
+      Buffer.from(`<< /Type /XObject /Subtype /Image /Width 320 /Height 240 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`),
+      jpegBytes,
+      Buffer.from("\nendstream"),
+    ]),
+    Buffer.from(`<< /Length ${content.length} >>\nstream\n${content}endstream`),
+    Buffer.from("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+  ];
+  const input = assemblePdf(objects);
+  const result = await compressPdf(input, "balanced");
+  assert.equal(result.kind, "noReduction");
 });
 
 test("keeps links and outlines that the source already contains", async () => {
@@ -173,12 +212,13 @@ test("keeps links and outlines that the source already contains", async () => {
   await doc.destroy();
 });
 
-function rawImagePdf({ width, height, bits, colorSpace, samples }) {
-  const content = `q ${width} 0 0 ${height} 0 0 cm /Im0 Do Q\nBT /F1 12 Tf 8 8 Td (Keep text) Tj ET\n`;
+function rawImagePdf({ width, height, bits, colorSpace, samples, draw = width }) {
+  const content = `q ${draw} 0 0 ${draw} 0 0 cm /Im0 Do Q\nBT /F1 12 Tf 8 8 Td (Keep text) Tj ET\n`;
+  const box = Math.max(200, draw + 20);
   const objects = [
     Buffer.from("<< /Type /Catalog /Pages 2 0 R >>"),
     Buffer.from("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
-    Buffer.from("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 6 0 R >> /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>"),
+    Buffer.from(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${box} ${box}] /Resources << /Font << /F1 6 0 R >> /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`),
     Buffer.concat([
       Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace ${colorSpace} /BitsPerComponent ${bits} /Length ${samples.length} >>\nstream\n`),
       Buffer.from(samples),

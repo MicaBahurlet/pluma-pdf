@@ -242,8 +242,14 @@ function announce(message) {
 }
 
 function fileLimit() {
-  const compact = Math.min(screen.width, screen.height) < 820 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
-  return compact ? 32 * 1024 * 1024 : 80 * 1024 * 1024;
+  return isMobileDevice() ? 160 * 1024 * 1024 : 320 * 1024 * 1024;
+}
+
+function isMobileDevice() {
+  const ua = navigator.userAgent || "";
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
+  if (navigator.userAgentData?.mobile) return true;
+  return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 }
 
 function installPathKey() {

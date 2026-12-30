@@ -81,6 +81,13 @@ for (const target of targets) {
       await page.getByRole("heading", { name: "Aligerá tus PDF" }).waitFor();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 1, `${target.name} overflow ${overflow}`);
+      const manifest = await page.evaluate(async () => {
+        const response = await fetch("./manifest.webmanifest");
+        return response.json();
+      });
+      assert.equal(manifest.id, "/pluma-pdf/");
+      assert.equal(manifest.scope, "/pluma-pdf/");
+      assert.equal(manifest.start_url, "/pluma-pdf/");
 
       await page.locator("#file-input").setInputFiles([first, second]);
       await page.getByRole("button", { name: "Descargar resultado" }).first().waitFor({ timeout: 60000 });
