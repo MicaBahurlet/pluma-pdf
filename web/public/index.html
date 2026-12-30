@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#9f3c35">
+    <meta name="description" content="Pluma comprime PDF en el navegador, sin subir archivos.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+    <title>Pluma</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <a class="skip" href="#main">Pluma</a>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <img src="./icons/icon.svg" alt="" width="26" height="26">
+          <strong>Pluma</strong>
+        </div>
+        <div class="header-actions">
+          <span class="category" data-i18n="app.category">COMPRESOR PDF</span>
+          <button type="button" class="text-button" id="language">English</button>
+        </div>
+      </header>
+
+      <main id="main">
+        <section id="welcome" class="welcome">
+          <img class="mark" src="./icons/icon.svg" alt="" width="96" height="96">
+          <h1 id="title" data-i18n="home.title">Aligerá tus PDF</h1>
+          <p id="subtitle" data-i18n="home.subtitle">Arrastrá uno o varios PDF a cualquier parte de esta ventana.</p>
+          <button type="button" class="primary" id="choose" data-i18n="action.choose">Elegir PDF</button>
+          <p class="hint" data-i18n="drop.hint">También podés soltar PDF en la ventana.</p>
+        </section>
+
+        <section id="batch" class="batch" hidden>
+          <h1 id="batch-title">Comprimiendo PDF</h1>
+          <p id="summary" class="summary"></p>
+          <div id="progress-wrap" class="progress-wrap">
+            <progress id="progress" max="1" value="0"></progress>
+            <p id="current-file" class="hint"></p>
+          </div>
+          <div id="results" class="results"></div>
+          <div class="batch-actions">
+            <button type="button" class="secondary" id="cancel" data-i18n="action.cancel">Cancelar</button>
+            <button type="button" class="secondary" id="download-all" hidden data-i18n="action.downloadAll">Descargar todos</button>
+            <button type="button" class="primary" id="more" data-i18n="action.more">Elegir más PDF</button>
+          </div>
+        </section>
+
+        <div class="levels" role="group" aria-labelledby="level-title">
+          <p id="level-title" class="sr-only" data-i18n="level.title">Nivel de compresión</p>
+          <div class="level-row">
+            <button type="button" data-level="highQuality" data-i18n="level.high">Alta calidad</button>
+            <button type="button" data-level="balanced" data-i18n="level.balanced" aria-pressed="true">Equilibrado</button>
+            <button type="button" data-level="smallest" data-i18n="level.small">Más liviano</button>
+          </div>
+          <p id="level-detail" class="hint"></p>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <p data-i18n="privacy.local">Procesado en este navegador</p>
+        <div class="footer-links">
+          <button type="button" class="text-button" id="install" data-i18n="action.install">Instalar app</button>
+          <button type="button" class="text-button" id="about" data-i18n="about.open">Acerca de Pluma</button>
+          <a href="https://micaela-bahurlet.vercel.app/" rel="noreferrer" data-i18n="credit.author">Hecho por Micaela Bahurlet</a>
+        </div>
+      </footer>
+    </div>
+
+    <input id="file-input" class="sr-only" type="file" accept="application/pdf,.pdf" multiple>
+
+    <dialog id="install-dialog">
+      <h2 data-i18n="install.title">Instalar Pluma</h2>
+      <p data-i18n="install.ready">Este navegador puede instalar Pluma como aplicación.</p>
+      <p data-i18n="install.manual">Si no aparece el botón de instalación, usá el camino de tu navegador. Pluma también funciona sin instalarla.</p>
+      <ul>
+        <li data-i18n="install.desktop">Chrome o Edge en escritorio: menú del navegador → Instalar Pluma o Instalar aplicación.</li>
+        <li data-i18n="install.safari">Safari en macOS: Archivo → Añadir al Dock.</li>
+        <li data-i18n="install.ios">iPhone o iPad: Compartir → Añadir a pantalla de inicio.</li>
+        <li data-i18n="install.android">Chrome en Android: menú → Añadir a pantalla principal o Instalar aplicación.</li>
+      </ul>
+      <p data-i18n="install.offline">Después de la primera carga completa, Pluma puede usarse sin conexión.</p>
+      <button type="button" class="secondary" data-close data-i18n="about.close">Cerrar</button>
+    </dialog>
+
+    <dialog id="about-dialog">
+      <h2 data-i18n="about.title">Acerca de Pluma</h2>
+      <p data-i18n="about.description">Un compresor de PDF que funciona en tu navegador sin subir tus archivos.</p>
+      <p><a href="https://micaela-bahurlet.vercel.app/" rel="noreferrer" data-i18n="credit.author">Hecho por Micaela Bahurlet</a></p>
+      <button type="button" class="secondary" data-close data-i18n="about.close">Cerrar</button>
+    </dialog>
+
+    <p id="live" class="sr-only" aria-live="polite"></p>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
