@@ -2,5 +2,6 @@
 
 ## Sin publicar
 
-- Base de SwiftPM para macOS 14/Apple Silicon con una ventana SwiftUI de desarrollo, localización en español e inglés, y prueba inicial del módulo Core.
-- Script de empaquetado local para generar un DMG con una app firmada de forma ad hoc, una vez incorporado el ícono.
+- Compresión local de PDF en tres niveles con PDFKit y Quartz, conservando páginas y texto seleccionable.
+- Ventana SwiftUI bilingüe con arrastrar y soltar, selección de archivos, progreso, cancelación y resultados por archivo.
+- Ícono original de Pluma y empaquetado local en un DMG para macOS 14 o superior en Apple Silicon.
