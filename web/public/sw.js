@@ -1,10 +1,11 @@
 const CACHE_PREFIX = "pluma-pdf-";
-const CACHE = "pluma-pdf-v3";
+const CACHE = "pluma-pdf-v5";
 const SCOPE_PATH = "/pluma-pdf/";
 const PRECACHE = [
   "./",
   "./index.html",
   "./styles.css",
+  "./montserrat-latin.woff2",
   "./app.js",
   "./compress-worker.js",
   "./pdf.worker.mjs",

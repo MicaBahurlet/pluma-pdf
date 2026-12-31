@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#9f3c35">
+    <meta name="theme-color" content="#f1f1f3">
     <meta name="description" content="Pluma comprime PDF en el navegador, sin subir archivos.">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
     <title>Pluma</title>
@@ -75,11 +75,27 @@
 
     <dialog id="install-dialog">
       <h2 data-i18n="install.title">Instalar Pluma</h2>
-      <p data-i18n="install.ready">Este navegador puede instalar Pluma como aplicación.</p>
-      <p data-i18n="install.manual">Si no aparece el botón de instalación, usá el camino de tu navegador. Pluma también funciona sin instalarla.</p>
-      <p id="install-path" data-i18n="install.desktop">Chrome o Edge en escritorio: menú del navegador → Instalar Pluma o Instalar aplicación.</p>
-      <p data-i18n="install.offline">Después de la primera carga completa, Pluma puede usarse sin conexión.</p>
-      <button type="button" class="secondary" data-close data-i18n="about.close">Cerrar</button>
+      <p id="install-ready" data-i18n="install.ready" hidden>Chrome puede abrir el aviso de instalación. Tocá Instalar para confirmarlo.</p>
+      <figure class="install-bar" id="install-visual" hidden>
+        <div class="install-bar-field" aria-hidden="true">
+          <span class="install-bar-url">pluma-pdf</span>
+          <span class="install-bar-icon">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3.5v11"/>
+              <path d="M7.5 10.5 12 15l4.5-4.5"/>
+              <path d="M5 16.5v2A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-2"/>
+            </svg>
+          </span>
+          <span class="install-bar-star">★</span>
+        </div>
+        <figcaption data-i18n="install.icon">Buscá este ícono a la derecha de la barra de direcciones, al lado de la estrella.</figcaption>
+      </figure>
+      <p id="install-path" data-i18n="install.desktop">En Chrome o Edge, tocá ese ícono de instalar. Se abre el mismo aviso que usa el navegador.</p>
+      <p data-i18n="install.offline">Pluma también funciona sin instalarla. Después de la primera carga completa, puede usarse sin conexión.</p>
+      <div class="dialog-actions">
+        <button type="button" class="primary" id="install-confirm" hidden data-i18n="install.confirm">Instalar</button>
+        <button type="button" class="secondary" data-close data-i18n="about.close">Cerrar</button>
+      </div>
     </dialog>
 
     <dialog id="about-dialog">

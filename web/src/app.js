@@ -49,9 +49,7 @@ function applyLanguage() {
   });
   els.language.textContent = t(state.language, "action.language");
   els.input.setAttribute("aria-label", t(state.language, "file.input"));
-  const path = document.querySelector("#install-path");
-  path.dataset.i18n = installPathKey();
-  path.textContent = t(state.language, installPathKey());
+  syncInstallGuide();
   render();
 }
 
@@ -252,12 +250,44 @@ function isMobileDevice() {
   return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 }
 
+function isStandalone() {
+  return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+
 function installPathKey() {
   const ua = navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(ua)) return "install.ios";
+  const iPad = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  if (/iPhone|iPad|iPod/.test(ua) || iPad) return "install.ios";
   if (/Android/.test(ua)) return "install.android";
+  if (/Firefox\//.test(ua)) return "install.firefox";
   if (/Macintosh|Mac OS X/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox/.test(ua)) return "install.safari";
   return "install.desktop";
+}
+
+function syncInstallGuide() {
+  const key = installPathKey();
+  const path = document.querySelector("#install-path");
+  path.dataset.i18n = key;
+  path.textContent = t(state.language, key);
+  document.querySelector("#install-visual").hidden = key !== "install.desktop";
+  document.querySelector("#install-ready").hidden = !state.installEvent;
+  document.querySelector("#install-confirm").hidden = !state.installEvent;
+  els.install.hidden = isStandalone();
+}
+
+async function promptInstall() {
+  if (!state.installEvent) return false;
+  const promptEvent = state.installEvent;
+  state.installEvent = null;
+  syncInstallGuide();
+  promptEvent.prompt();
+  const choice = await promptEvent.userChoice;
+  return choice?.outcome === "accepted";
+}
+
+function showInstallGuide() {
+  syncInstallGuide();
+  els.installDialog.showModal();
 }
 
 function bindDrop() {
@@ -312,14 +342,14 @@ els.input.addEventListener("change", () => {
 els.cancel.addEventListener("click", cancel);
 els.downloadAll.addEventListener("click", downloadAll);
 els.about.addEventListener("click", () => els.aboutDialog.showModal());
-els.install.addEventListener("click", () => {
-  els.installDialog.showModal();
+els.install.addEventListener("click", async () => {
+  if (await promptInstall()) return;
+  showInstallGuide();
 });
-document.querySelector("#install-confirm")?.addEventListener("click", async () => {
-  if (!state.installEvent) return;
-  state.installEvent.prompt();
-  await state.installEvent.userChoice;
-  state.installEvent = null;
+document.querySelector("#install-confirm").addEventListener("click", async () => {
+  const accepted = await promptInstall();
+  if (accepted) els.installDialog.close();
+  else syncInstallGuide();
 });
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => button.closest("dialog").close());
@@ -328,6 +358,12 @@ document.querySelectorAll("[data-close]").forEach((button) => {
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   state.installEvent = event;
+  syncInstallGuide();
+});
+window.addEventListener("appinstalled", () => {
+  state.installEvent = null;
+  els.install.hidden = true;
+  if (els.installDialog.open) els.installDialog.close();
 });
 
 bindDrop();
