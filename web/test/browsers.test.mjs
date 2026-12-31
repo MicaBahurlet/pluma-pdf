@@ -47,7 +47,7 @@ const targets = [
   { name: "webkit", launch: () => webkit.launch(), context: { locale: "es-AR", acceptDownloads: true }, install: /Safari de macOS|barra de direcciones/ },
   { name: "firefox", launch: () => firefox.launch({ timeout: process.env.CI ? 30000 : 8000 }), context: { locale: "es-AR", acceptDownloads: true }, install: /Firefox/ },
   { name: "iphone", launch: () => webkit.launch(), context: { ...devices["iPhone 13"], locale: "es-AR", acceptDownloads: true }, install: /iPhone o iPad/ },
-  { name: "android", launch: () => chromium.launch(), context: { ...devices["Pixel 5"], locale: "es-AR", acceptDownloads: true }, install: /Chrome en Android/ },
+  { name: "android", launch: () => chromium.launch(), context: { ...devices["Pixel 5"], locale: "es-AR", acceptDownloads: true }, install: /celular|Instalar aplicación/ },
 ];
 
 for (const target of targets) {
