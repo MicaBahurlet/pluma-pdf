@@ -9,3 +9,5 @@ Estas bibliotecas se empaquetan en la app y no se cargan desde la red en tiempo 
 - pdfjs-dist 4.10.38 — Apache-2.0
 
 Herramientas de desarrollo: esbuild (MIT) y Playwright (Apache-2.0).
+
+Tipografía: Montserrat, SIL Open Font License 1.1 (`OFL-Montserrat.txt`).
